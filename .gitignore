@@ -1,0 +1,22 @@
+# 비밀값: 절대 올리지 않기
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# C 빌드 결과
+/build/
+*.o
+*.dSYM/
+
+# Ghidra 프로젝트
+*.gpr
+*.rep/
+
+# 기타
+.DS_Store
+~$*
