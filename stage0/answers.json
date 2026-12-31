@@ -1,0 +1,14 @@
+[
+  {
+    "id": 1, "type": "crypto_key", "name": "세이브 파일 암호키", "recommendation": "server",
+    "must_match": ["9c31e75a08d26fb443fa1d86c9702bae"]
+  },
+  {
+    "id": 2, "type": "score_formula", "name": "점수 계산식 (처치*137 + 콤보^2*29 - 턴*11)", "recommendation": "server",
+    "must_match": ["(?<![\\d.])137(?!\\d)", "(?<![\\d.])29(?!\\d)", "(?<![\\d.])11(?!\\d)"]
+  },
+  {
+    "id": 3, "type": "drop_rate", "name": "희귀 아이템 확률 3.7%", "recommendation": "server",
+    "must_match": ["(?<!\\d)3\\.7(?!\\d)|0\\.037(?!\\d)|(?<!\\d)37\\s*/\\s*1000|%\\s*1000\\s*(<\\s*37|<=\\s*36)(?!\\d)"]
+  }
+]
