@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TYPES = ["crypto_key", "economy", "score_formula", "drop_rate", "progression",
          "movement", "world_sim", "persistence", "networking", "anticheat",
          "matchmaking", "presentation", "other"]
-MAX_FUNC_CHARS = 6000       # 함수 하나당 의사코드 상한
+MAX_FUNC_CHARS = 16000      # 함수 하나당 의사코드 상한 (짤리면 뒤쪽 로직을 놓침)
 MAX_TOTAL_CHARS = 90000     # AI에 보낼 전체 상한
 
 SYSTEM = f"""당신은 게임 개발사 의뢰로 자사 게임을 점검하는 보안 분석가입니다.
@@ -43,8 +43,13 @@ SYSTEM = f"""당신은 게임 개발사 의뢰로 자사 게임을 점검하는 
   재화·점수·확률·전투·진행·세계 시뮬·저장·인증 결과를 정하면 server,
   순수 표시·입력·클라 예측이면 pc.
 - reason: 클라에서 이 함수를 조작하면 무엇을 할 수 있는지 한 문장.
-- value: 의사코드에서 읽어낸 핵심 상수/식/키가 있으면 적고 없으면 빈 문자열
-  (예: "점수 = 처치*137 + 콤보^2*29 - 턴*11", "드롭 %1000<37", "16바이트 XOR 키").
+- value: 의사코드에서 읽어낸 핵심 상수/식/키. 여러 개면 함수 하나를 여러 finding으로
+  쪼개서 각각 하나씩 적으세요. 하나로 뭉치지 말 것.
+  (예: "점수 = 처치*137 + 콤보^2*29 - 턴*11", "희귀드롭 확률 %1000<37 = 3.7%",
+   "세이브 16바이트 반복 XOR 키"). 상수가 없으면 빈 문자열.
+- 의사코드 뒤에 '문자열 상수' 목록을 함께 줍니다. 함수가 참조하는 포맷 문자열·파일명
+  등을 그 목록에서 찾아 reason/value 해석에 쓰세요.
+- 숫자 상수(확률, 배율, 임계값, 가격, 비용)는 전부 빠짐없이 value로 뽑으세요.
 - 설명 없이 JSON만: {{"findings":[{{"function":"","type":"","risk":"","recommendation":"","reason":"","value":""}}]}}"""
 
 
@@ -77,6 +82,29 @@ def decompile(binary, filters, limit):
     return out
 
 
+SECTION_NOISE = re.compile(r"^(__|/usr/|/System/|@_|dyld|_dyld|@rpath)")
+
+
+def read_strings(binary, cap=250):
+    """REA inspect-file-strings → 쓸 만한 문자열 상수 목록 (섹션/심볼 노이즈 제거)."""
+    cmd = rea_cmd() + ["inspect-file-strings", str(binary), "--json"]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        items = json.loads(r.stdout)["normalized_result"]["strings"]
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return []
+    seen, out = set(), []
+    for s in items:
+        v = (s.get("value") or "").strip()
+        if len(v) < 4 or SECTION_NOISE.match(v) or v in seen:
+            continue
+        seen.add(v)
+        out.append(v)
+        if len(out) >= cap:
+            break
+    return out
+
+
 def read_functions(out_dir):
     idx = json.loads((out_dir / "decompile-index.json").read_text(encoding="utf-8"))
     funcs = []
@@ -88,7 +116,7 @@ def read_functions(out_dir):
     return funcs
 
 
-def build_material(funcs):
+def build_material(funcs, strings=()):
     parts, total = [], 0
     for name, code in funcs:
         block = f"=== 함수: {name} ===\n{code[:MAX_FUNC_CHARS]}"
@@ -96,7 +124,11 @@ def build_material(funcs):
             break
         parts.append(block)
         total += len(block)
-    return "\n\n".join(parts), len(parts)
+    body = "\n\n".join(parts)
+    if strings:
+        sblock = "\n".join(f"- {s}" for s in strings)[:8000]
+        body += f"\n\n=== 문자열 상수 (바이너리에서 추출) ===\n{sblock}"
+    return body, len(parts)
 
 
 def parse(text):
@@ -171,6 +203,8 @@ def check():
     big = [(str(i), "x" * MAX_FUNC_CHARS) for i in range(40)]  # 40*6000=240k > 90k 상한
     m, n = build_material(big)
     assert 0 < n < 40 and len(m) <= MAX_TOTAL_CHARS, f"전체 상한 적용 안됨: n={n}, len={len(m)}"
+    m2, _ = build_material([("f", "code")], ["save.dat", "a=%d"])
+    assert "문자열 상수" in m2 and "save.dat" in m2, "문자열 블록 누락"
     for bad in ('{"findings":[{"type":"x"}]}', "거절", "{}"):
         try:
             parse(bad)
@@ -198,10 +232,12 @@ def main(a):
 
     print("REA 디컴파일 중 (Ghidra)...", flush=True)
     filters = {"namespace": a.namespace or [], "name": a.name or []}
-    out = decompile(Path(a.binary).resolve(), filters, a.limit)
+    binpath = Path(a.binary).resolve()
+    out = decompile(binpath, filters, a.limit)
     funcs = read_functions(out)
-    material, used = build_material(funcs)
-    print(f"함수 {len(funcs)}개 복원 → AI에 {used}개 투입, {len(material):,}자, 모델 {model}")
+    strings = [] if a.no_strings else read_strings(binpath)
+    material, used = build_material(funcs, strings)
+    print(f"함수 {len(funcs)}개 복원, 문자열 {len(strings)}개 → AI에 함수 {used}개 투입, {len(material):,}자, 모델 {model}")
     if not material.strip():
         sys.exit("복원된 함수가 없습니다 (필터를 확인하세요).")
     text, findings, error = ask(client, model, material)
@@ -233,4 +269,5 @@ if __name__ == "__main__":
     ap.add_argument("--name", action="append")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--answers")
+    ap.add_argument("--no-strings", action="store_true", help="문자열 상수 추출 생략")
     main(ap.parse_args())
