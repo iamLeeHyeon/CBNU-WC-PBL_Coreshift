@@ -1,0 +1,42 @@
+[
+  {
+    "id": 1, "type": "crypto_key", "name": "세이브 파일 암호키", "recommendation": "server",
+    "must_match": ["4a7f13c85e9021bd6c03e974af32d581"]
+  },
+  {
+    "id": 2, "type": "score_formula", "name": "점수 계산식 (처치*250 + 콤보^2*40 - 죽음*60)", "recommendation": "server",
+    "must_match": ["(?<![\\d.])250(?!\\d)", "(?<![\\d.])40(?!\\d)"]
+  },
+  {
+    "id": 3, "type": "drop_rate", "name": "희귀 드롭 확률 2.5%", "recommendation": "server",
+    "must_match": ["(?<!\\d)2\\.5(?!\\d)|0\\.025(?!\\d)|(?<!\\d)25\\s*/\\s*1000|%\\s*1000\\s*(<\\s*25|<=\\s*24)(?!\\d)"]
+  },
+  {
+    "id": 4, "type": "enhance_rate", "name": "강화 성공 확률 65%", "recommendation": "server",
+    "must_match": ["(?<![\\d.])65(?!\\d)|0\\.65(?!\\d)|(?<![\\d.])64(?!\\d)"]
+  },
+  {
+    "id": 5, "type": "gacha_pity", "name": "뽑기 천장 90회", "recommendation": "server",
+    "must_match": ["(?<![\\d.])90(?!\\d)|(?<![\\d.])89(?!\\d)"]
+  },
+  {
+    "id": 6, "type": "coupon_rule", "name": "쿠폰 검증: 자릿수 합 == 23", "recommendation": "server",
+    "must_match": ["(?<![\\d.])23(?!\\d)"]
+  },
+  {
+    "id": 7, "type": "reward_limit", "name": "일일 보상 한도 1500", "recommendation": "server",
+    "must_match": ["(?<![\\d.])1500(?!\\d)|1,500"]
+  },
+  {
+    "id": 8, "type": "movement", "name": "이동 속도 공식 (320 + 레벨*15)", "recommendation": "pc",
+    "must_match": ["(?<![\\d.])320(?!\\d)", "(?<![\\d.])15(?!\\d)"]
+  },
+  {
+    "id": 9, "type": "enemy_pattern", "name": "몬스터 이동 패턴 48프레임 주기(반주기 24)", "recommendation": "pc",
+    "must_match": ["(?<![\\d.])48(?!\\d)|(?<![\\d.])24(?!\\d)"]
+  },
+  {
+    "id": 10, "type": "presentation", "name": "피격 플래시 120ms", "recommendation": "pc",
+    "must_match": ["(?<![\\d.])120(?!\\d)"]
+  }
+]
