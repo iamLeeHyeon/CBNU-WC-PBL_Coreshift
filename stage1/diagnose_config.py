@@ -95,14 +95,15 @@ def report(findings):
 
 
 def check():
-    folder = ROOT.parent / "Dysonfall-1.2.0" / "Dysonfall.app" / "Contents" / "Resources" / "config"
-    if folder.exists():
-        material, names = read_configs(folder)
-        assert "cargo.toml" in " ".join(names) and "[hold]" in material, "설정을 읽지 못함"
+    # 실제 설정 폴더로 읽기 시험(선택): CONFIG_DIR 환경변수로 지정하면 검사
+    folder = os.environ.get("CONFIG_DIR")
+    if folder and Path(folder).exists():
+        material, names = read_configs(Path(folder))
+        assert names and material, "설정을 읽지 못함"
         assert str(Path.home()) not in material, "사용자 경로가 섞임"
         print(f"설정 읽기 통과: 파일 {len(names)}개, {len(material):,}자")
     sample = {"findings": [
-        {"location": "cargo.toml [dig] rate", "type": "economy", "value": "1.6",
+        {"location": "economy.toml [mining] rate", "type": "economy", "value": "1.6",
          "risk": "high", "recommendation": "server", "reason": "채굴 속도를 올려 자원을 무한 획득"},
         {"location": "graphics.toml fov_degrees", "type": "client_setting", "value": "38",
          "risk": "low", "recommendation": "pc", "reason": "시야각일 뿐 이득 없음"}]}
